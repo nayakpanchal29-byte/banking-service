@@ -1,0 +1,70 @@
+version: "3.9"
+
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: banking_postgres
+    environment:
+      POSTGRES_DB: banking_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Python MCP + LangChain Service ─────────────────────────────────────────
+  banking-mcp:
+    build:
+      context: ./banking-mcp-server
+      dockerfile: Dockerfile
+    container_name: banking_mcp
+    ports:
+      - "8000:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DATABASE_URL: postgresql+asyncpg://postgres:password@postgres:5432/banking_db
+      DATABASE_SYNC_URL: postgresql://postgres:password@postgres:5432/banking_db
+      MCP_SERVER_HOST: 0.0.0.0
+      MCP_SERVER_PORT: 8000
+      APP_ENV: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python main.py mcp        # MCP SSE mode for Spring Boot
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Spring Boot Microservice ────────────────────────────────────────────────
+  banking-service:
+    build:
+      context: ./banking-service
+      dockerfile: Dockerfile
+    container_name: banking_service
+    ports:
+      - "8080:8080"    # WebMVC REST (JSON + XML)
+      - "9090:9090"    # gRPC
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/banking_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      MCP_SERVER_URL: http://banking-mcp:8000/sse
+    depends_on:
+      postgres:
+        condition: service_healthy
+      banking-mcp:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

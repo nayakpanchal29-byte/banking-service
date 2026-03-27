@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package banking;
+
+option java_package = "com.banking.proto";
+option java_outer_classname = "BankingProto";
+option java_multiple_files = true;
+
+// ── Common Types ──────────────────────────────────────────────────────────────
+
+message Money {
+  double amount = 1;
+  string currency = 2;
+}
+
+message PageRequest {
+  int32 page = 1;
+  int32 size = 2;
+}
+
+// ── Account Service ───────────────────────────────────────────────────────────
+
+service AccountService {
+  rpc GetAccountSummary   (AccountSummaryRequest)   returns (AccountSummaryResponse);
+  rpc GetAccountById      (AccountByIdRequest)       returns (AccountResponse);
+  rpc ListAccounts        (ListAccountsRequest)      returns (ListAccountsResponse);
+}
+
+message AccountSummaryRequest {
+  string customer_id = 1;
+}
+
+message AccountSummaryResponse {
+  repeated AccountResponse accounts = 1;
+  double total_balance = 2;
+  string currency = 3;
+}
+
+message AccountByIdRequest {
+  string account_id = 1;
+}
+
+message AccountResponse {
+  string account_id = 1;
+  string account_number = 2;
+  string account_type = 3;
+  Money balance = 4;
+  bool is_active = 5;
+  string created_at = 6;
+}
+
+message ListAccountsRequest {
+  string customer_id = 1;
+  PageRequest page = 2;
+}
+
+message ListAccountsResponse {
+  repeated AccountResponse accounts = 1;
+  int32 total = 2;
+}
+
+// ── Transaction Service ───────────────────────────────────────────────────────
+
+service TransactionService {
+  rpc GetTransactionHistory (TransactionHistoryRequest) returns (TransactionHistoryResponse);
+  rpc GetTransactionById    (TransactionByIdRequest)    returns (TransactionResponse);
+  rpc SearchTransactions    (SearchTransactionsRequest) returns (TransactionHistoryResponse);
+}
+
+message TransactionHistoryRequest {
+  string account_id = 1;
+  int32 limit = 2;
+  int32 days = 3;
+}
+
+message TransactionHistoryResponse {
+  repeated TransactionResponse transactions = 1;
+  int32 count = 2;
+}
+
+message TransactionByIdRequest {
+  string transaction_id = 1;
+}
+
+message SearchTransactionsRequest {
+  string account_id = 1;
+  string keyword = 2;
+  int32 days = 3;
+}
+
+message TransactionResponse {
+  string transaction_id = 1;
+  string transaction_ref = 2;
+  string type = 3;
+  Money amount = 4;
+  string status = 5;
+  string description = 6;
+  string merchant = 7;
+  string category = 8;
+  string created_at = 9;
+}
+
+// ── Loan Service ──────────────────────────────────────────────────────────────
+
+service LoanService {
+  rpc GetLoanDetails  (LoanDetailsRequest)  returns (LoanDetailsResponse);
+  rpc GetLoanById     (LoanByIdRequest)     returns (LoanResponse);
+}
+
+message LoanDetailsRequest {
+  string customer_id = 1;
+}
+
+message LoanDetailsResponse {
+  repeated LoanResponse loans = 1;
+  double total_outstanding = 2;
+}
+
+message LoanByIdRequest {
+  string loan_id = 1;
+}
+
+message LoanResponse {
+  string loan_id = 1;
+  string loan_ref = 2;
+  string loan_type = 3;
+  Money principal = 4;
+  Money outstanding = 5;
+  double interest_rate = 6;
+  int32 tenure_months = 7;
+  Money emi_amount = 8;
+  string next_emi_date = 9;
+  string status = 10;
+}
+
+// ── AI Query Service (delegates to Python MCP via Spring AI) ─────────────────
+
+service AIQueryService {
+  rpc Query          (AIQueryRequest)  returns (AIQueryResponse);
+  rpc StreamQuery    (AIQueryRequest)  returns (stream AIQueryChunk);
+}
+
+message AIQueryRequest {
+  string customer_id = 1;
+  string message = 2;
+  repeated ChatMessage chat_history = 3;
+}
+
+message ChatMessage {
+  string role = 1;       // "human" or "assistant"
+  string content = 2;
+}
+
+message AIQueryResponse {
+  string answer = 1;
+  repeated ToolCall tool_calls = 2;
+  bool success = 3;
+  string error = 4;
+}
+
+message AIQueryChunk {
+  string content = 1;
+  bool done = 2;
+}
+
+message ToolCall {
+  string tool_name = 1;
+  string input_summary = 2;
+  string output_preview = 3;
+}

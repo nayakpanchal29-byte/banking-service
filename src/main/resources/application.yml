@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────
+#  Banking Service — application.yml
+# ─────────────────────────────────────────────────────────────
+
+server:
+  port: 8080
+
+# ── gRPC ──────────────────────────────────────────────────────
+grpc:
+  server:
+    port: 9090
+    enable-reflection: true
+
+# ── PostgreSQL + JPA ──────────────────────────────────────────
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/banking_db
+    username: postgres
+    password: January@#26   # ✅ UPDATED PASSWORD
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: BankingHikariCP
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: public
+
+  # Jackson — accept both JSON and XML on REST endpoints
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+# ── Spring AI — Claude (Anthropic) ────────────────────────────
+  ai:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY}
+      chat:
+        options:
+          model: claude-sonnet-4-5
+          max-tokens: 2048
+
+    # ── Spring AI — MCP Client ─────────────────────────────────
+    mcp:
+      client:
+        enabled: true
+        name: banking-mcp-client
+        sse:
+          connections:
+            banking-python:
+              url: ${MCP_SERVER_URL:http://127.0.0.1:8000}
+
+# ── Actuator ──────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: always
+
+# ── Logging ───────────────────────────────────────────────────
+logging:
+  level:
+    root: INFO
+    com.banking: DEBUG
+    org.springframework.ai: DEBUG
+    net.devh.boot.grpc: INFO
